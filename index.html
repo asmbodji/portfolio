@@ -5538,107 +5538,311 @@ document.addEventListener('DOMContentLoaded', function() {
 .skill-card-wrapper:nth-child(9) { animation-delay: 0.5s; }
 </style>
         
-        <!-- Projets -->
-         <div class="row portfolio-items">
-    <!-- Projet 1 - Web -->
-    <div class="portfolio-item web">
-        <div class="portfolio-item-inner shadow-dark">
-            <div class="portfolio-img">
-                <img src="./study.gif" alt="Projet BTS">
-            </div>
-            <h3>Studyboost : site web pour cours de renforcement maths & physique en ligne</h3>
-            <div class="portfolio-btn">
-                <a class="btn-visit-site"
-                   href="https://asmbod.infinityfreeapp.com/login.php"
-                   target="_blank"
-                   rel="noopener noreferrer">
-                    Voir le site web
-                </a>
-            </div>
-        </div>
-    </div>
+        <!-- ========== PROJETS : COLLAGE DE CARTES ========== -->
+        <style>
+        /* ---- Bouton Mélanger ---- */
+        .collage-actions { display:flex; justify-content:center; margin: -10px 0 10px; }
+        .reshuffle-btn {
+            display:inline-flex; align-items:center; gap:10px;
+            padding: 10px 24px; border-radius: 40px; cursor:pointer;
+            font-size:.9rem; font-weight:600; letter-spacing:.2px;
+            color: var(--text-black-900); background: var(--bg-black-100);
+            border: 1.5px solid #e63946;
+            box-shadow: 0 0 0 0 rgba(230,57,70,.0), 0 6px 18px rgba(0,0,0,.12);
+            transition: all .3s ease;
+        }
+        .reshuffle-btn i { transition: transform .5s ease; }
+        .reshuffle-btn:hover { background:#e63946; color:#fff; box-shadow: 0 0 22px rgba(230,57,70,.45); transform: translateY(-2px); }
+        .reshuffle-btn:hover i { transform: rotate(180deg); }
 
-            <!-- Projet 2 - VR -->
-            <div class="portfolio-item ma">
-                <div class="portfolio-item-inner shadow-dark">
-                    <div class="portfolio-img">
-                        <img src="./imge.png" alt="Projet mv">
-                    </div>
-                    <h3>Mon projet tuteuré en licence pro VRI</h3>
-                    <div class="portfolio-btn">
-                        <button class="btn-see-more"
-                                onclick="openPopup(this)"
-                                data-image="./vris.gif"
-                                data-title="Description : Développement de système de métrologie basés sur Halcon">
-                            Voir plus
-                        </button>
-                    </div>
-                </div>
-            </div>
-          
+        /* ---- Collage ---- */
+        .portfolio .project-collage {
+            display:flex; flex-wrap:wrap; justify-content:center; align-items:center;
+            padding: 45px 25px 80px; min-height: 480px;
+        }
+        .portfolio .project-collage .portfolio-item {
+            position:relative; flex:0 0 auto; box-sizing:border-box;
+            width: var(--w, 300px); max-width:none; height: var(--h, 230px);
+            margin: -14px -12px; padding:0;
+            z-index: var(--z, 1);
+            transform: translate(var(--x,0px), var(--y,0px)) rotate(var(--r,0deg));
+            transition: transform .55s cubic-bezier(.2,.9,.3,1.25), scale .35s ease, opacity .3s ease, z-index 0s .25s;
+            animation:none; cursor:pointer; will-change: transform;
+        }
+        .portfolio .project-collage .portfolio-item:hover,
+        .portfolio .project-collage .portfolio-item:focus-within {
+            transform: translate(var(--x,0px), var(--y,0px)) rotate(0deg) scale(1.14);
+            z-index: 100; transition-delay: 0s;
+        }
+        .portfolio .project-collage .portfolio-item .portfolio-item-inner {
+            position:relative; width:100%; height:100%; padding:0; border:0;
+            display:block; background: var(--bg-black-100);
+            border-radius: 22px; overflow:hidden; transform:none;
+            box-shadow: 0 14px 34px rgba(0,0,0,.28);
+            transition: box-shadow .4s ease;
+        }
+        .portfolio .project-collage .portfolio-item:hover .portfolio-item-inner,
+        .portfolio .project-collage .portfolio-item:focus-within .portfolio-item-inner {
+            box-shadow: 0 26px 60px rgba(0,0,0,.4), 0 0 0 2px rgba(230,57,70,.85);
+            transform:none;
+        }
+        .portfolio .project-collage .portfolio-img {
+            position:absolute; inset:0; width:100%; height:100%; padding:0; margin:0;
+        }
+        .portfolio .project-collage .portfolio-img img,
+        .portfolio .project-collage .portfolio-img video {
+            width:100%; height:100%; object-fit:cover; display:block;
+        }
 
-            <!-- Projet 3 - Jeu -->
-            <!-- Projet 3 - Jeu -->
-<!-- Projet 3 - Jeu -->
-<div class="portfolio-item ia">
-    <div class="portfolio-item-inner shadow-dark">
-        <div class="portfolio-img">
-            <img src="./room.png" alt="Projet IA">
-        </div>
-        <h3>Projet personnel : Roomify, application de décoration assistée par IA avec AR</h3>
-        <div class="portfolio-btn">
-            <button class="btn-see-more"
-                    onclick="openPopup(this)"
-                    data-image="./greenquest.gif"
-                    data-title="Description : Roomify – application de décoration assistée par IA avec intégration de réalité augmentée. (en cours)"
-                    data-type="video"
-                    data-video="./room-video.mp4"
-                    data-website="https://amadsm.infinityfree.me">
-                Voir plus
+        /* Infos (titre + bouton) : apparaissent au survol */
+        .portfolio .project-collage .portfolio-info {
+            position:absolute; left:0; right:0; bottom:0;
+            padding: 46px 14px 14px;
+            background: linear-gradient(to top, rgba(0,0,0,.88) 10%, rgba(0,0,0,.55) 60%, transparent);
+            opacity:0; transform: translateY(14px);
+            transition: opacity .35s ease, transform .35s ease;
+        }
+        .portfolio .project-collage .portfolio-item:hover .portfolio-info,
+        .portfolio .project-collage .portfolio-item:focus-within .portfolio-info {
+            opacity:1; transform:none;
+        }
+        .portfolio .project-collage .portfolio-info h3 {
+            margin:0 0 10px; min-height:0; color:#fff; font-size:.82rem; line-height:1.35; font-weight:600;
+            display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden;
+        }
+        .portfolio .project-collage .portfolio-btn { padding:0; margin:0; }
+        .portfolio .project-collage .btn-visit-site,
+        .portfolio .project-collage .btn-see-more { padding:7px 12px; font-size:.78rem; }
+
+        /* Appareils tactiles : infos toujours visibles */
+        @media (hover:none) {
+            .portfolio .project-collage .portfolio-info { opacity:1; transform:none; padding-top:34px; }
+        }
+
+        /* Mélange / apparition */
+        .portfolio .project-collage.is-shuffling .portfolio-item.entered { opacity:0; scale:.82; }
+        .portfolio .project-collage.is-ready:not(.in-view) .portfolio-item { opacity:0; }
+        .portfolio .project-collage.is-ready.in-view .portfolio-item:not(.entered) {
+            animation: cardIn .8s cubic-bezier(.2,.8,.2,1) both;
+            animation-delay: calc(var(--i, 0) * 90ms);
+        }
+        .portfolio .project-collage .portfolio-item.entered { opacity:1; animation:none; }
+        @keyframes cardIn {
+            from { opacity:0; translate: 0 50px; scale:.85; }
+            to   { opacity:1; translate: 0 0;   scale:1; }
+        }
+
+        @media (max-width: 768px) {
+            .portfolio .project-collage { padding: 30px 5px 60px; min-height:0; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            .portfolio .project-collage .portfolio-item { transition: none; animation:none !important; opacity:1 !important; }
+        }
+        </style>
+
+        <div class="collage-actions padd-15">
+            <button type="button" class="reshuffle-btn" id="reshuffle-btn" aria-label="Réorganiser les projets">
+                <i class="fa fa-random"></i> Mélanger
             </button>
         </div>
-    </div>
-</div>
 
-            <!-- Projet 4 - App -->
-            <div class="portfolio-item app">
-                <div class="portfolio-item-inner shadow-dark">
+        <div class="project-collage" id="project-collage">
+
+            <!-- Projet 1 - Web -->
+            <div class="portfolio-item web" style="--i:0">
+                <div class="portfolio-item-inner">
+                    <div class="portfolio-img">
+                        <img src="./study.gif" alt="Projet Studyboost" loading="lazy">
+                    </div>
+                    <div class="portfolio-info">
+                        <h3>Studyboost : site web pour cours de renforcement maths & physique en ligne</h3>
+                        <div class="portfolio-btn">
+                            <a class="btn-visit-site"
+                               href="https://asmbod.infinityfreeapp.com/login.php"
+                               target="_blank"
+                               rel="noopener noreferrer">
+                                Voir le site web
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Projet 2 - Machine Vision -->
+            <div class="portfolio-item ma" style="--i:1">
+                <div class="portfolio-item-inner">
+                    <div class="portfolio-img">
+                        <img src="./imge.png" alt="Projet tuteuré VRI" loading="lazy">
+                    </div>
+                    <div class="portfolio-info">
+                        <h3>Mon projet tuteuré en licence pro VRI</h3>
+                        <div class="portfolio-btn">
+                            <button class="btn-see-more"
+                                    onclick="openPopup(this)"
+                                    data-image="./vris.gif"
+                                    data-title="Description : Développement de système de métrologie basés sur Halcon">
+                                Voir plus
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Projet 3 - IA -->
+            <div class="portfolio-item ia" style="--i:2">
+                <div class="portfolio-item-inner">
+                    <div class="portfolio-img">
+                        <img src="./room.png" alt="Projet Roomify" loading="lazy">
+                    </div>
+                    <div class="portfolio-info">
+                        <h3>Projet personnel : Roomify, application de décoration assistée par IA avec AR</h3>
+                        <div class="portfolio-btn">
+                            <button class="btn-see-more"
+                                    onclick="openPopup(this)"
+                                    data-image="./greenquest.gif"
+                                    data-title="Description : Roomify – application de décoration assistée par IA avec intégration de réalité augmentée. (en cours)"
+                                    data-type="video"
+                                    data-video="./room-video.mp4"
+                                    data-website="https://amadsm.infinityfree.me">
+                                Voir plus
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Projet 4 - App (vidéo : lecture au survol) -->
+            <div class="portfolio-item app" style="--i:3">
+                <div class="portfolio-item-inner">
                     <div class="portfolio-img video">
-                        <video controls>
-                            <source src="./video.mp4" type="video/mp4">
+                        <video muted loop playsinline preload="metadata">
+                            <source src="./video.mp4#t=0.1" type="video/mp4">
                         </video>
                     </div>
-                    <h3>Mon projet Master: Application mobile de prise de rendez-vous en ligne</h3>
-                    <div class="portfolio-btn">
-                        <button class="btn-see-more"
-                                onclick="openPopup(this)"
-                                data-image="./flex.png"
-                                data-title="Mon projet Master: Application mobile de prise de rendez-vous en ligne">
-                            Voir plus
-                        </button>
+                    <div class="portfolio-info">
+                        <h3>Mon projet Master: Application mobile de prise de rendez-vous en ligne</h3>
+                        <div class="portfolio-btn">
+                            <button class="btn-see-more"
+                                    onclick="openPopup(this)"
+                                    data-image="./flex.png"
+                                    data-title="Mon projet Master: Application mobile de prise de rendez-vous en ligne">
+                                Voir plus
+                            </button>
+                        </div>
                     </div>
                 </div>
             </div>
-        </div>
-        <div class="row portfolio-items">
-            <!-- Projet 1 - Web -->
-            <div class="portfolio-item web">
-                <div class="portfolio-item-inner shadow-dark">
+
+            <!-- Projet 5 - Web -->
+            <div class="portfolio-item web" style="--i:4">
+                <div class="portfolio-item-inner">
                     <div class="portfolio-img">
-                        <img src="./im2.png" alt="Projet BTS">
+                        <img src="./im2.png" alt="Projet BTS" loading="lazy">
                     </div>
-                    <h3>Mon projet BTS : Réalisation d'un site web e-commerce pour une entreprise</h3>
-                    <div class="portfolio-btn">
-                       <button class="btn-see-more"
-        onclick="openPopup(this)"
-        data-image="./im3.png"
-        data-title="Mon projet BTS : Réalisation d'un site web e-commerce pour une entreprise"
-        data-website="http://amdyso.infinityfree.io/">
-    Voir plus
-</button>
+                    <div class="portfolio-info">
+                        <h3>Mon projet BTS : Réalisation d'un site web e-commerce pour une entreprise</h3>
+                        <div class="portfolio-btn">
+                            <button class="btn-see-more"
+                                    onclick="openPopup(this)"
+                                    data-image="./im3.png"
+                                    data-title="Mon projet BTS : Réalisation d'un site web e-commerce pour une entreprise"
+                                    data-website="http://amdyso.infinityfree.io/">
+                                Voir plus
+                            </button>
+                        </div>
                     </div>
                 </div>
             </div>
+
+        </div>
+    </div>
+
+    <script>
+    (function () {
+        var wrap = document.getElementById('project-collage');
+        if (!wrap) return;
+        var items = Array.prototype.slice.call(wrap.querySelectorAll('.portfolio-item'));
+        var btn = document.getElementById('reshuffle-btn');
+        var shapes = [[330,240],[250,310],[300,225],[270,270],[320,235],[240,290]];
+
+        function rnd(a, b) { return a + Math.random() * (b - a); }
+        function shuffle(a) {
+            for (var i = a.length - 1; i > 0; i--) {
+                var j = Math.floor(Math.random() * (i + 1));
+                var t = a[i]; a[i] = a[j]; a[j] = t;
+            }
+            return a;
+        }
+
+        function layout() {
+            var cw = wrap.clientWidth || window.innerWidth;
+            var s = Math.max(0.6, Math.min(1, cw / 1000));
+            var sh = shuffle(shapes.slice());
+            var order = shuffle(items.map(function (_, i) { return i; }));
+            items.forEach(function (el, i) {
+                var r = rnd(3, 9) * (Math.random() < 0.5 ? -1 : 1);
+                el.style.setProperty('--w', Math.round(sh[i][0] * s) + 'px');
+                el.style.setProperty('--h', Math.round(sh[i][1] * s) + 'px');
+                el.style.setProperty('--r', r.toFixed(1) + 'deg');
+                el.style.setProperty('--x', Math.round(rnd(-14, 14)) + 'px');
+                el.style.setProperty('--y', Math.round(rnd(-16, 16)) + 'px');
+                el.style.setProperty('--z', 1 + Math.floor(rnd(0, 5)));
+                el.style.order = order[i];
+            });
+        }
+
+        function reshuffle() {
+            wrap.classList.add('is-shuffling');
+            setTimeout(function () {
+                layout();
+                wrap.classList.remove('is-shuffling');
+            }, 280);
+        }
+
+        layout();
+        wrap.classList.add('is-ready');
+
+        items.forEach(function (el) {
+            el.addEventListener('animationend', function () { el.classList.add('entered'); }, { once: true });
+
+            // Vidéo : lecture au survol
+            var v = el.querySelector('video');
+            if (v) {
+                el.addEventListener('mouseenter', function () { var p = v.play(); if (p && p.catch) p.catch(function(){}); });
+                el.addEventListener('mouseleave', function () { v.pause(); });
+            }
+
+            // Clic sur la carte = clic sur son bouton
+            el.addEventListener('click', function (e) {
+                if (e.target.closest('a, button')) return;
+                var b = el.querySelector('.btn-see-more, .btn-visit-site');
+                if (b) b.click();
+            });
+        });
+
+        // Apparition quand la section devient visible
+        if ('IntersectionObserver' in window) {
+            var io = new IntersectionObserver(function (entries) {
+                if (entries[0].isIntersecting) { wrap.classList.add('in-view'); io.disconnect(); }
+            }, { threshold: 0.15 });
+            io.observe(wrap);
+        } else {
+            wrap.classList.add('in-view');
+        }
+
+        if (btn) btn.addEventListener('click', reshuffle);
+
+        // Nouveau mélange quand on change de filtre
+        document.querySelectorAll('.filter-btn').forEach(function (b) {
+            b.addEventListener('click', function () { setTimeout(reshuffle, 0); });
+        });
+
+        var lastW = window.innerWidth;
+        window.addEventListener('resize', function () {
+            if (Math.abs(window.innerWidth - lastW) > 80) { lastW = window.innerWidth; layout(); }
+        });
+    })();
+    </script>
 </section>
 
         
