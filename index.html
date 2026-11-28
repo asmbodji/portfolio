@@ -2677,13 +2677,108 @@ transformation digitale en Afrique.
                     </div>
                 </div>
                 
-                <!-- CARTE INTERACTIVE -->
+                <!-- CARTE INTERACTIVE : carte fixe + panneau de détails -->
+                <style>
+                .school-explorer { margin-top:16px; border:1px solid rgba(230,57,70,.22); border-radius:18px; overflow:hidden;
+                    background:var(--bg-black-100,#fff); box-shadow:0 10px 30px rgba(0,0,0,.08); }
+                .se-toolbar { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px 20px;
+                    padding:12px 16px; border-bottom:1px solid rgba(128,128,128,.18); }
+                .se-filters { display:flex; flex-wrap:wrap; gap:8px; }
+                .se-chip { cursor:pointer; padding:7px 16px; border-radius:30px; font-size:.82rem; font-weight:600;
+                    color:var(--text-black-900,#302e4d); background:transparent; border:1.5px solid rgba(128,128,128,.35);
+                    transition:all .25s ease; }
+                .se-chip:hover { border-color:#e63946; color:#e63946; }
+                .se-chip.active { background:#e63946; border-color:#e63946; color:#fff; box-shadow:0 4px 12px rgba(230,57,70,.35); }
+                .se-legend { display:flex; flex-wrap:wrap; gap:6px 16px; font-size:.75rem; color:var(--text-black-700,#504e70); }
+                .se-legend span { display:inline-flex; align-items:center; gap:6px; }
+                .se-legend i { width:10px; height:10px; border-radius:50%; background:var(--c); display:inline-block; }
+
+                .se-body { display:grid; grid-template-columns:minmax(0,1.55fr) minmax(290px,1fr); height:470px; }
+                .se-map-wrap { position:relative; height:100%; min-width:0; }
+                #schools-map { height:100%; width:100%; z-index:0; background:#e9e7f2; }
+                .se-hint { position:absolute; left:12px; bottom:12px; z-index:500; pointer-events:none; opacity:0;
+                    font-size:.72rem; padding:5px 11px; border-radius:20px; background:rgba(20,20,30,.78); color:#fff;
+                    transition:opacity .3s ease; }
+                .se-map-wrap:hover .se-hint { opacity:1; }
+                .se-map-wrap.wheel-on .se-hint { display:none; }
+
+                /* Épingles : on ne touche jamais au transform de Leaflet, seulement à l'intérieur */
+                .se-pin { position:relative; width:36px; height:36px; }
+                .se-pin-dot { position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
+                    border-radius:50%; background:var(--c); color:#fff; font-size:15px; border:3px solid #fff;
+                    box-shadow:0 3px 10px rgba(0,0,0,.35); transition:transform .3s cubic-bezier(.2,.9,.3,1.3), box-shadow .3s ease; }
+                .se-pin.is-hover .se-pin-dot { transform:scale(1.15); }
+                .se-pin.is-active .se-pin-dot { transform:scale(1.3); box-shadow:0 6px 16px rgba(0,0,0,.45); }
+                .se-pin.is-active::after { content:""; position:absolute; inset:-2px; border-radius:50%; border:2px solid var(--c);
+                    animation:sePulse 1.8s ease-out infinite; pointer-events:none; }
+                @keyframes sePulse { from { transform:scale(1); opacity:.8; } to { transform:scale(2.1); opacity:0; } }
+                .se-tip.leaflet-tooltip { background:rgba(20,20,30,.92); color:#fff; border:0; border-radius:8px; padding:6px 10px;
+                    font-size:.75rem; font-weight:600; box-shadow:0 4px 14px rgba(0,0,0,.3); }
+                .se-tip.leaflet-tooltip-top:before { border-top-color:rgba(20,20,30,.92); }
+
+                /* Panneau de détails */
+                .se-list { position:relative; margin:0; padding:12px; list-style:none; height:100%; box-sizing:border-box;
+                    overflow-y:auto; border-left:1px solid rgba(128,128,128,.18); display:flex; flex-direction:column; gap:10px; }
+                .se-item { border-radius:14px; background:var(--bg-black-900,#f2f2fc); border:1.5px solid transparent;
+                    transition:border-color .25s ease, box-shadow .25s ease, transform .25s ease; flex:0 0 auto; }
+                .se-item[hidden] { display:none; }
+                .se-item.is-hover { transform:translateX(-3px); }
+                .se-item.is-active { border-color:var(--c); box-shadow:0 8px 22px rgba(0,0,0,.12); }
+                .se-card { width:100%; display:flex; align-items:center; gap:12px; padding:12px; background:none; border:0;
+                    cursor:pointer; text-align:left; font:inherit; color:var(--text-black-900,#302e4d); }
+                .se-badge { flex:0 0 38px; height:38px; border-radius:50%; background:var(--c); color:#fff;
+                    display:flex; align-items:center; justify-content:center; font-size:15px; }
+                .se-main { flex:1; min-width:0; display:flex; flex-direction:column; gap:3px; }
+                .se-name { font-size:.88rem; font-weight:700; line-height:1.25; }
+                .se-meta { font-size:.74rem; color:var(--text-black-700,#504e70); }
+                .se-meta i { color:var(--c); margin-right:4px; }
+                .se-chev { font-size:.75rem; opacity:.55; transition:transform .3s ease; }
+                .se-item.is-active .se-chev { transform:rotate(180deg); }
+                .se-detail { display:grid; grid-template-rows:0fr; transition:grid-template-rows .35s ease; }
+                .se-item.is-active .se-detail { grid-template-rows:1fr; }
+                .se-detail-inner { overflow:hidden; min-height:0; padding:0 12px; }
+                .se-item.is-active .se-detail-inner { padding-bottom:12px; }
+                .se-dip { display:flex; justify-content:space-between; gap:10px; padding:9px 10px; margin-top:8px;
+                    border-left:3px solid var(--c); border-radius:8px; background:var(--bg-black-100,#fff); }
+                .se-dip b { display:block; font-size:.8rem; font-weight:600; line-height:1.3; color:var(--text-black-900,#302e4d); }
+                .se-dip span { display:block; margin-top:3px; font-size:.72rem; font-weight:600; color:#e63946; }
+                .se-dip small { display:block; margin-top:4px; font-size:.7rem; line-height:1.35; color:var(--text-black-700,#504e70); }
+                .se-dip em { flex:0 0 auto; align-self:flex-start; font-style:normal; font-size:.68rem; font-weight:700;
+                    padding:2px 8px; border-radius:12px; background:var(--c); color:#fff; }
+                .se-desc { margin:10px 2px 0; font-size:.76rem; line-height:1.5; color:var(--text-black-700,#504e70); }
+
+                @media (max-width:820px) {
+                    .se-body { grid-template-columns:1fr; height:auto; }
+                    .se-map-wrap { height:330px; }
+                    .se-list { height:auto; overflow:visible; border-left:0; border-top:1px solid rgba(128,128,128,.18); }
+                    .se-hint { display:none; }
+                }
+                @media (prefers-reduced-motion:reduce) { .se-pin.is-active::after { animation:none; } .se-item, .se-detail { transition:none; } }
+                </style>
+
                 <div class="padd-15">
                     <h3 class="title">Localisation des Écoles</h3>
-                    <div id="map"></div>
-                    <p style="text-align: center; margin-top: 10px; color: #666; font-size: 14px;">
-                        <i class="fas fa-map-marker-alt" style="color: #e63946;"></i> Cliquez sur les marqueurs pour voir les détails
-                    </p>
+                    <div class="school-explorer" id="school-explorer">
+                        <div class="se-toolbar">
+                            <div class="se-filters" id="se-filters">
+                                <button type="button" class="se-chip active" data-region="all">Tout</button>
+                                <button type="button" class="se-chip" data-region="FR">🇫🇷 France</button>
+                                <button type="button" class="se-chip" data-region="SN">🇸🇳 Sénégal</button>
+                            </div>
+                            <div class="se-legend">
+                                <span style="--c:#e63946"><i></i>Universités</span>
+                                <span style="--c:#1e1e1e"><i></i>Écoles supérieures</span>
+                                <span style="--c:#007BFF"><i></i>Centres de formation</span>
+                            </div>
+                        </div>
+                        <div class="se-body">
+                            <div class="se-map-wrap" id="se-map-wrap">
+                                <div id="schools-map"></div>
+                                <div class="se-hint">Cliquez sur la carte pour activer le zoom à la molette</div>
+                            </div>
+                            <ol class="se-list" id="se-list" aria-label="Liste des établissements"></ol>
+                        </div>
+                    </div>
                 </div>
             </div>
         </div>
@@ -2745,85 +2840,193 @@ transformation digitale en Afrique.
             </div>
         </div>
         
-        <div class="row interests-container">
-            <!-- Carte Musique -->
-            <div class="interest-card padd-15">
-                <div class="interest-inner">
-                    <div class="interest-front">
-                        <div class="interest-icon">
-                            <i class="fas fa-music"></i>
-                        </div>
-                        <h3>Musique</h3>
-                        <p>Cliquez pour découvrir</p>
-                    </div>
-                    <div class="interest-back">
-                        <h3> Musique</h3>
-                        <p>Passionné par la création musicale et l'exploration de différents genres. Je m'intéresse à la production assistée par ordinateur.</p>
-                        <div class="interest-tags">
-                            
-                        </div>
-                    </div>
+        <div class="row">
+            <div class="padd-15" style="width:100%">
+        <style>
+        /* ===== Pile de cartes : centres d'intérêt ===== */
+        .ipile { position:relative; width:100%; max-width:1150px; margin:10px auto 0; height:var(--stage-h, 380px);
+            transition:height .7s cubic-bezier(.2,.9,.25,1); }
+        .ipile-card, .ipile-cover { position:absolute; top:0; left:0; width:var(--w,250px); height:var(--h,310px);
+            box-sizing:border-box; border-radius:20px; }
+
+        /* Cartes */
+        .ipile-card { background:linear-gradient(145deg, var(--bg-black-100,#fff) 0%, var(--bg-black-900,#f2f2fc) 140%);
+            border:1px solid var(--bg-black-50,#e4e4ee); color:var(--text-black-900,#302e4d);
+            box-shadow:0 10px 26px rgba(0,0,0,.14);
+            z-index:var(--z,1);
+            transform:translate(var(--px,0px), var(--py,0px)) rotate(var(--pr,0deg));
+            transition:transform .75s cubic-bezier(.2,.9,.25,1) var(--d,0s), box-shadow .35s ease; }
+        .ipile:not(.open):hover .ipile-card { transform:translate(var(--hx,0px), var(--hy,0px)) rotate(var(--hr,0deg)); transition-delay:0s; }
+        .ipile.open .ipile-card { transform:translate(var(--ox,0px), var(--oy,0px)) rotate(0deg); box-shadow:0 14px 34px rgba(0,0,0,.12); }
+        .ipile.open .ipile-card:hover { transform:translate(var(--ox,0px), calc(var(--oy,0px) - 10px)) rotate(0deg);
+            box-shadow:0 22px 46px rgba(230,57,70,.22); transition-delay:0s; border-color:#e63946; }
+
+        .ipile-content { height:100%; box-sizing:border-box; padding:26px 22px; display:flex; flex-direction:column;
+            align-items:center; text-align:center; gap:12px; opacity:0; transform:translateY(12px);
+            transition:opacity .35s ease, transform .5s ease; }
+        .ipile.open .ipile-content { opacity:1; transform:none; transition-delay:calc(var(--d,0s) + .25s); }
+        .ipile-icon { width:62px; height:62px; flex:0 0 auto; border-radius:50%; display:flex; align-items:center; justify-content:center;
+            font-size:1.6rem; color:#e63946; background:rgba(230,57,70,.1); }
+        .ipile-content h3 { margin:2px 0 0; font-size:1.25rem; color:var(--text-black-900,#302e4d); }
+        .ipile-bar { width:34px; height:3px; border-radius:3px; background:#e63946; flex:0 0 auto; }
+        .ipile-content p { margin:0; font-size:.84rem; line-height:1.55; color:var(--text-black-700,#504e70); }
+
+        /* Carte de couverture (dessus de la pile) */
+        .ipile-cover { z-index:30; cursor:pointer; border:0; padding:0; color:#fff; font:inherit;
+            background:linear-gradient(145deg, #ef4352 0%, #e63946 45%, #b3101f 100%);
+            box-shadow:0 18px 40px rgba(230,57,70,.38), inset 0 0 0 1px rgba(255,255,255,.18);
+            transform:translate(var(--cx,0px), var(--cy,0px)) rotate(var(--cr,0deg));
+            transition:transform .6s cubic-bezier(.2,.9,.25,1), opacity .45s ease, box-shadow .35s ease; }
+        .ipile:not(.open) .ipile-cover:hover, .ipile:not(.open) .ipile-cover:focus-visible {
+            transform:translate(var(--cx,0px), calc(var(--cy,0px) - 8px)) rotate(0deg); box-shadow:0 26px 52px rgba(230,57,70,.5); outline:none; }
+        .ipile.open .ipile-cover { opacity:0; pointer-events:none; transform:translate(var(--cx,0px), calc(var(--cy,0px) - 30px)) scale(.9) rotate(0deg); }
+        .ipile-cover::before { content:""; position:absolute; inset:10px; border-radius:14px; border:1px dashed rgba(255,255,255,.35); pointer-events:none; }
+        .ipile-cover-inner { height:100%; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:16px; padding:24px; }
+        .ipile-cover-icons { display:grid; grid-template-columns:repeat(2, 52px); gap:12px; }
+        .ipile-cover-icons span { width:52px; height:52px; border-radius:50%; background:rgba(255,255,255,.16); display:flex;
+            align-items:center; justify-content:center; font-size:1.3rem; }
+        .ipile-cover strong { font-size:1.35rem; letter-spacing:.3px; }
+        .ipile-cover small { display:inline-flex; align-items:center; gap:8px; font-size:.8rem; opacity:.92; }
+        .ipile-cover small i { animation:ipileTap 1.8s ease-in-out infinite; }
+        @keyframes ipileTap { 0%,100% { transform:translateY(0); } 50% { transform:translateY(-4px); } }
+
+        /* Bouton Replier */
+        .ipile-collapse { position:absolute; left:50%; bottom:0; transform:translate(-50%, 10px); opacity:0; pointer-events:none;
+            cursor:pointer; display:inline-flex; align-items:center; gap:8px; padding:9px 22px; border-radius:30px;
+            font-size:.85rem; font-weight:600; color:var(--text-black-900,#302e4d); background:var(--bg-black-100,#fff);
+            border:1.5px solid #e63946; transition:all .35s ease; z-index:40; }
+        .ipile-collapse:hover { background:#e63946; color:#fff; }
+        .ipile.open .ipile-collapse { opacity:1; pointer-events:auto; transform:translate(-50%, 0); transition-delay:.5s; }
+
+        @media (prefers-reduced-motion:reduce) {
+            .ipile, .ipile-card, .ipile-content, .ipile-cover { transition-duration:.01s !important; transition-delay:0s !important; }
+            .ipile-cover small i { animation:none; }
+        }
+        </style>
+
+        <div class="ipile" id="ipile">
+            <!-- Cartes (tes contenus) -->
+            <article class="ipile-card">
+                <div class="ipile-content">
+                    <div class="ipile-icon"><i class="fas fa-music"></i></div>
+                    <h3>Musique</h3>
+                    <span class="ipile-bar"></span>
+                    <p>Passionné par la création musicale et l'exploration de différents genres. Je m'intéresse à la production assistée par ordinateur.</p>
                 </div>
-            </div>
-            
-            <!-- Carte Arts Martiaux -->
-            <div class="interest-card padd-15">
-                <div class="interest-inner">
-                    <div class="interest-front">
-                        <div class="interest-icon">
-                            <i class="fas fa-fist-raised"></i>
-                        </div>
-                        <h3>Arts Martiaux</h3>
-                        <p>Cliquez pour découvrir</p>
-                    </div>
-                    <div class="interest-back">
-                        <h3> Arts Martiaux</h3>
-                        <p>Pratique régulière de Karaté pour développer discipline, concentration et maîtrise de soi.</p>
-                        <div class="interest-tags">
-                          
-                        </div>
-                    </div>
+            </article>
+            <article class="ipile-card">
+                <div class="ipile-content">
+                    <div class="ipile-icon"><i class="fas fa-fist-raised"></i></div>
+                    <h3>Arts Martiaux</h3>
+                    <span class="ipile-bar"></span>
+                    <p>Pratique régulière de Karaté pour développer discipline, concentration et maîtrise de soi.</p>
                 </div>
-            </div>
-            
-            <!-- Carte Football -->
-            <div class="interest-card padd-15">
-                <div class="interest-inner">
-                    <div class="interest-front">
-                        <div class="interest-icon">
-                            <i class="fas fa-futbol"></i>
-                        </div>
-                        <h3>Football</h3>
-                        <p>Cliquez pour découvrir</p>
-                    </div>
-                    <div class="interest-back">
-                        <h3>  Football</h3>
-                        <p>Passionné par le sport d'équipe, le football m'a enseigné l'importance de la collaboration, de la stratégie et de la persévérance pour atteindre un objectif commun.</p>
-                        <div class="interest-tags">
-                            
-                        </div>
-                    </div>
+            </article>
+            <article class="ipile-card">
+                <div class="ipile-content">
+                    <div class="ipile-icon"><i class="fas fa-futbol"></i></div>
+                    <h3>Football</h3>
+                    <span class="ipile-bar"></span>
+                    <p>Passionné par le sport d'équipe, le football m'a enseigné l'importance de la collaboration, de la stratégie et de la persévérance pour atteindre un objectif commun.</p>
                 </div>
-            </div>
-            
-            <!-- Carte Jeux Vidéo -->
-            <div class="interest-card padd-15">
-                <div class="interest-inner">
-                    <div class="interest-front">
-                        <div class="interest-icon">
-                            <i class="fas fa-gamepad"></i>
-                        </div>
-                        <h3>Jeux Vidéo</h3>
-                        <p>Cliquez pour découvrir</p>
-                    </div>
-                    <div class="interest-back">
-                        <h3> Jeux Vidéo</h3>
-                        <p>Intérêt pour l'univers du gaming, particulièrement les jeux qui combinent narration immersive et défis stratégiques. Une source d'inspiration pour mes projets de développement.</p>
-                        <div class="interest-tags">
-                           
-                        </div>
-                    </div>
+            </article>
+            <article class="ipile-card">
+                <div class="ipile-content">
+                    <div class="ipile-icon"><i class="fas fa-gamepad"></i></div>
+                    <h3>Jeux Vidéo</h3>
+                    <span class="ipile-bar"></span>
+                    <p>Intérêt pour l'univers du gaming, particulièrement les jeux qui combinent narration immersive et défis stratégiques. Une source d'inspiration pour mes projets de développement.</p>
                 </div>
+            </article>
+            <!-- Dessus de la pile -->
+            <button type="button" class="ipile-cover" id="ipile-cover" aria-expanded="false" aria-controls="ipile">
+                <span class="ipile-cover-inner">
+                    <span class="ipile-cover-icons">
+                        <span><i class="fas fa-music"></i></span>
+                        <span><i class="fas fa-fist-raised"></i></span>
+                        <span><i class="fas fa-futbol"></i></span>
+                        <span><i class="fas fa-gamepad"></i></span>
+                    </span>
+                    <strong>4 passions</strong>
+                    <small><i class="fas fa-hand-pointer"></i> Touchez pour déplier</small>
+                </span>
+            </button>
+            <button type="button" class="ipile-collapse" id="ipile-collapse"><i class="fas fa-layer-group"></i> Replier la pile</button>
+        </div>
+
+        <script>
+        (function () {
+            var stage = document.getElementById('ipile');
+            if (!stage) return;
+            var cover = document.getElementById('ipile-cover');
+            var back = document.getElementById('ipile-collapse');
+            var cards = Array.prototype.slice.call(stage.querySelectorAll('.ipile-card'));
+            var n = cards.length;
+            var GAP = 22;
+
+            // Décalages de la pile (x, y, rotation) : la carte 0 est juste sous la couverture
+            var PILE  = [[ 9, 12,  3.5], [-10, 20, -4.5], [ 15, 28,  7], [-14, 34, -8.5]];
+            var HOVER = [[22, 14,  6.5], [-26, 22, -8.5], [ 38, 30, 11], [-40, 36, -12.5]];
+
+            function set(el, o) { for (var k in o) el.style.setProperty(k, o[k]); }
+
+            function layout() {
+                var W = stage.clientWidth, w = 250, h = 310, cols;
+                if (W >= 4 * w + 3 * GAP) cols = 4;
+                else if (W >= 2 * w + GAP) cols = 2;
+                else { cols = 1; w = Math.max(220, Math.min(300, W - 10)); }
+                var rows = Math.ceil(n / cols);
+                var baseX = (W - w) / 2, baseY = 16;
+
+                stage.style.setProperty('--w', w + 'px');
+                stage.style.setProperty('--h', h + 'px');
+
+                var openH = rows * h + (rows - 1) * GAP + 76;
+                var pileH = h + baseY + 56;
+                stage.style.setProperty('--stage-h', (stage.classList.contains('open') ? openH : pileH) + 'px');
+                stage._heights = { open: openH, pile: pileH };
+
+                set(cover, { '--cx': baseX + 'px', '--cy': baseY + 'px', '--cr': '-1.5deg' });
+
+                cards.forEach(function (c, i) {
+                    var r = Math.floor(i / cols), col = i % cols;
+                    var inRow = Math.min(cols, n - r * cols);
+                    var rowW = inRow * w + (inRow - 1) * GAP;
+                    var p = PILE[i % PILE.length], hv = HOVER[i % HOVER.length];
+                    set(c, {
+                        '--ox': ((W - rowW) / 2 + col * (w + GAP)) + 'px',
+                        '--oy': (r * (h + GAP)) + 'px',
+                        '--px': (baseX + p[0]) + 'px', '--py': (baseY + p[1]) + 'px', '--pr': p[2] + 'deg',
+                        '--hx': (baseX + hv[0]) + 'px', '--hy': (baseY + hv[1]) + 'px', '--hr': hv[2] + 'deg',
+                        '--z': (10 - i),
+                        '--d': (i * 0.07) + 's'
+                    });
+                });
+            }
+
+            function setOpen(open) {
+                stage.classList.toggle('open', open);
+                cover.setAttribute('aria-expanded', open ? 'true' : 'false');
+                cards.forEach(function (c) { c.setAttribute('aria-hidden', open ? 'false' : 'true'); });
+                stage.style.setProperty('--stage-h', (open ? stage._heights.open : stage._heights.pile) + 'px');
+                if (open) back.focus({ preventScroll: true }); else cover.focus({ preventScroll: true });
+            }
+
+            cover.addEventListener('click', function () { setOpen(true); });
+            back.addEventListener('click', function () { setOpen(false); });
+            stage.addEventListener('keydown', function (e) { if (e.key === 'Escape' && stage.classList.contains('open')) setOpen(false); });
+
+            layout();
+            cards.forEach(function (c) { c.setAttribute('aria-hidden', 'true'); });
+
+            var t;
+            function onResize() { clearTimeout(t); t = setTimeout(layout, 80); }
+            if ('ResizeObserver' in window) new ResizeObserver(onResize).observe(stage.parentNode);
+            window.addEventListener('resize', onResize);
+        })();
+        </script>
+        
+        
             </div>
         </div>
         
@@ -6318,330 +6521,246 @@ document.addEventListener('DOMContentLoaded', function() {
   AOS.init();
 </script>
 
-<!-- SCRIPT AMÉLIORÉ POUR LA CARTE SEULEMENT -->
+<!-- CARTE DES ÉCOLES : carte fixe + panneau de détails -->
 <script>
-    // Initialisation de la carte
-    const map = L.map('map').setView([14.6928, -17.4467], 5);
-    
-    // Fond de carte plus moderne
-    L.tileLayer('https://{s}.tile.openstreetmap.fr/osmfr/{z}/{x}/{y}.png', {
-        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
-        maxZoom: 18,
-        className: 'map-tiles'
-    }).addTo(map);
-    
-    // Couleurs alignées avec votre portfolio (#e63946)
-    const schoolColors = {
-        'universite': '#e63946',  // Rouge - Universités
-        'ecole': '#1e1e1e',       // Noir - Écoles supérieures
-        'centre': '#007BFF',      // Bleu - Centres de formation
-        'formation': '#28a745'    // Vert - Formations
-    };
-    
-    // Icônes personnalisées
-    function createSchoolIcon(schoolType) {
-        const color = schoolColors[schoolType] || '#e63946';
-        const size = 40;
-        
-        return L.divIcon({
-            className: 'custom-school-marker',
-            html: `
-                <div style="position: relative; width: ${size}px; height: ${size}px;">
-                    <div class="marker-pin" style="
-                        width: ${size}px;
-                        height: ${size}px;
-                        background: ${color};
-                        border-radius: 50% 50% 50% 0;
-                        transform: rotate(-45deg);
-                        position: absolute;
-                        left: 0;
-                        top: 0;
-                        box-shadow: 0 2px 5px rgba(0,0,0,0.3);
-                        border: 2px solid white;
-                    "></div>
-                    <div style="
-                        position: absolute;
-                        width: ${size/2}px;
-                        height: ${size/2}px;
-                        left: 50%;
-                        top: 25%;
-                        transform: translate(-50%, -50%) rotate(45deg);
-                        color: white;
-                        display: flex;
-                        align-items: center;
-                        justify-content: center;
-                        font-size: ${size/3}px;
-                    ">
-                        <i class="fas fa-graduation-cap"></i>
-                    </div>
-                </div>
-            `,
-            iconSize: [size, size],
-            iconAnchor: [size/2, size],
-            popupAnchor: [0, -size + 5]
-        });
-    }
-    
-    // Données des écoles avec DIPLÔMES MULTIPLES pour le centre de formation
-    const schools = [
+(function () {
+    var mapEl = document.getElementById('schools-map');
+    if (!mapEl || typeof L === 'undefined') return;
+
+    var COLORS = { universite: '#e63946', ecole: '#1e1e1e', centre: '#007BFF' };
+
+    // Données (plus récent en premier)
+    var schools = [
         {
-            id: 1,
-            name: "Université de Nîmes",
-            country: "🇫🇷",
-            type: "universite",
-            location: [43.84261914237139, 4.357042813053466],
-            period: "2023 - 2024",
-            diplomes: [
-                {
-                    nom: "Licence Pro Vision pour la robotique industrielle",
-                    mention: "Mention Bien",
-                    annee: "2024"
-                }
-            ],
-            description: "Formation spécialisée en vision industrielle et robotique avec HALCON",
-            ville: "Nîmes",
+            id: 2, region: 'FR', country: '🇫🇷', type: 'universite',
+            name: 'Université Marie & Louis Pasteur', ville: 'Montbéliard',
+            location: [47.510356, 6.798466], period: '2024 - 2025',
+            diplomes: [{ nom: "Master 1 Technologie de l'information Produits & Services Multimédia", mention: 'M1 validé', annee: '2025' }],
+            details: 'Spécialisation en produits et services multimédias, développement web et gestion de projets digitaux.'
+        },
+        {
+            id: 1, region: 'FR', country: '🇫🇷', type: 'universite',
+            name: 'Université de Nîmes', ville: 'Nîmes',
+            location: [43.84261914237139, 4.357042813053466], period: '2023 - 2024',
+            diplomes: [{ nom: 'Licence Pro Vision pour la robotique industrielle', mention: 'Mention Bien', annee: '2024' }],
             details: "Acquisition de compétences en traitement d'images, programmation HALCON et intégration de systèmes de vision industrielle."
         },
         {
-            id: 2,
-            name: "Université Marie & Louis Pasteur",
-            country: "🇫🇷",
-            type: "universite",
-            location: [47.510356, 6.798466],
-            period: "2024 - 2025",
-            diplomes: [
-                {
-                    nom: "Master 1 Technologie de l'information Produits & Services Multimédia",
-                    mention: "M1 validé",
-                    annee: "2025"
-                }
-            ],
-            description: "Formation en technologies multimédias et développement web",
-            ville: "Montbéliard",
-            details: "Spécialisation en produits et services multimédias, développement web et gestion de projets digitaux."
-        },
-        {
-            id: 3,
-            name: "École Supérieure Multinationale de Télécom",
-            country: "🇸🇳",
-            type: "ecole",
-            location: [14.700045339018606, -17.450999604044508],
-            period: "2022 - 2023",
-            diplomes: [
-                {
-                    nom: "Licence Pro Administration et Sécurité des réseaux",
-                    mention: "Mention Assez Bien",
-                    annee: "2023"
-                }
-            ],
-            description: "Formation en cybersécurité et administration réseau",
-            ville: "Dakar",
+            id: 3, region: 'SN', country: '🇸🇳', type: 'ecole',
+            name: 'École Supérieure Multinationale de Télécom', ville: 'Dakar',
+            location: [14.700045339018606, -17.450999604044508], period: '2022 - 2023',
+            diplomes: [{ nom: 'Licence Pro Administration et Sécurité des réseaux', mention: 'Mention Assez Bien', annee: '2023' }],
             details: "Approfondissement des compétences en sécurité des systèmes d'information et administration d'infrastructures réseaux."
         },
         {
-            id: 4,
-            name: "Centre de Formation Professionnel et Technique Sénégal-Japon",
-            country: "🇸🇳",
-            type: "centre",
-            location: [14.742389230007147, -17.46926696213084],
-            period: "2017 - 2022",
-            // DEUX DIPLÔMES pour ce centre !
+            id: 4, region: 'SN', country: '🇸🇳', type: 'centre',
+            name: 'Centre de Formation Professionnel et Technique Sénégal-Japon', ville: 'Dakar',
+            location: [14.742389230007147, -17.46926696213084], period: '2017 - 2022',
             diplomes: [
-                {
-                    nom: "BTS en Informatique industrielle et Réseau",
-                    mention: "Mention Assez Bien",
-                    annee: "2022",
-                    details: "Formation complète en informatique industrielle, réseaux et maintenance des systèmes informatiques."
-                },
-                {
-                    nom: "Brevet de Technicien Industriel en Électromécanique",
-                    mention: "Mention Passable",
-                    annee: "2020",
-                    details: "Formation technique en électromécanique, automatismes et maintenance industrielle."
-                }
+                { nom: 'BTS en Informatique industrielle et Réseau', mention: 'Mention Assez Bien', annee: '2022',
+                  details: 'Formation complète en informatique industrielle, réseaux et maintenance des systèmes informatiques.' },
+                { nom: 'Brevet de Technicien Industriel en Électromécanique', mention: 'Mention Passable', annee: '2020',
+                  details: 'Formation technique en électromécanique, automatismes et maintenance industrielle.' }
             ],
-            description: "Formation technique en informatique industrielle et électromécanique",
-            ville: "Dakar",
             details: "Double formation : d'abord en électromécanique, puis spécialisation en informatique industrielle et réseaux."
         }
     ];
-    
-    // Fonction pour générer le contenu HTML des diplômes
-    function generateDiplomesHTML(diplomes) {
-        if (diplomes.length === 1) {
-            // Un seul diplôme
-            const diplome = diplomes[0];
-            return `
-                <div class="popup-diplome">
-                    <p style="margin: 0 0 5px 0;"><strong>🎓 Diplôme obtenu :</strong></p>
-                    <p style="margin: 0; font-weight: 500;">${diplome.nom}</p>
-                    <p style="margin: 5px 0 0 0; color: #e63946; font-weight: 600;">
-                        <i class="fas fa-star"></i> ${diplome.mention} (${diplome.annee})
-                    </p>
-                    ${diplome.details ? `<p style="margin: 5px 0 0 0; font-size: 12px; color: #666;">${diplome.details}</p>` : ''}
-                </div>
-            `;
-        } else {
-            // Plusieurs diplômes
-            let diplomesHTML = `
-                <div class="popup-diplomes-multiple">
-                    <p style="margin: 0 0 10px 0; font-weight: 600; color: #333;">
-                        <i class="fas fa-graduation-cap"></i> Diplômes obtenus (${diplomes.length}) :
-                    </p>
-                    <div style="display: flex; flex-direction: column; gap: 8px;">
-            `;
-            
-            diplomes.forEach((diplome, index) => {
-                diplomesHTML += `
-                    <div class="diplome-item" style="
-                        background: ${index % 2 === 0 ? '#f8f9fa' : '#fff'};
-                        padding: 8px;
-                        border-radius: 6px;
-                        border-left: 3px solid ${index % 2 === 0 ? '#e63946' : '#007BFF'};
-                    ">
-                        <div style="display: flex; justify-content: space-between; align-items: start;">
-                            <div style="flex: 1;">
-                                <p style="margin: 0 0 4px 0; font-weight: 500; font-size: 13px;">${diplome.nom}</p>
-                                <p style="margin: 0; font-size: 11px; color: #e63946; font-weight: 600;">
-                                    <i class="fas fa-award"></i> ${diplome.mention}
-                                </p>
-                            </div>
-                            <span style="
-                                background: #e63946;
-                                color: white;
-                                padding: 2px 6px;
-                                border-radius: 12px;
-                                font-size: 10px;
-                                font-weight: bold;
-                            ">${diplome.annee}</span>
-                        </div>
-                        ${diplome.details ? `<p style="margin: 4px 0 0 0; font-size: 11px; color: #666; line-height: 1.3;">${diplome.details}</p>` : ''}
-                    </div>
-                `;
-            });
-            
-            diplomesHTML += `
-                    </div>
-                </div>
-            `;
-            return diplomesHTML;
-        }
-    }
-    
-    // Ajout des marqueurs avec popups détaillés
-    const markersGroup = L.layerGroup().addTo(map);
-    
-    schools.forEach(school => {
-        const icon = createSchoolIcon(school.type);
-        
-        const marker = L.marker(school.location, {
-            icon: icon,
-            title: school.name
-        }).addTo(markersGroup);
-        
-        // Générer le HTML des diplômes
-        const diplomesHTML = generateDiplomesHTML(school.diplomes);
-        
-        // Contenu du popup enrichi avec gestion multiple des diplômes
-        const popupContent = `
-            <div class="school-popup">
-                <div class="popup-header" style="background: linear-gradient(135deg, ${schoolColors[school.type] || '#e63946'}, ${school.type === 'centre' ? '#0056b3' : '#c1121f'});">
-                    <h4>${school.name} ${school.country}</h4>
-                    <p style="margin: 5px 0 0 0; font-size: 12px; opacity: 0.9;">
-                        <i class="fas fa-map-marker-alt"></i> ${school.ville}
-                    </p>
-                    ${school.diplomes.length > 1 ? 
-                        `<p style="margin: 5px 0 0 0; font-size: 11px; background: rgba(255,255,255,0.2); padding: 2px 8px; border-radius: 10px; display: inline-block;">
-                            <i class="fas fa-certificate"></i> ${school.diplomes.length} diplômes
-                        </p>` 
-                        : ''
-                    }
-                </div>
-                <div class="popup-body">
-                    <div class="popup-info">
-                        <p><strong><i class="far fa-calendar"></i> Période :</strong> ${school.period}</p>
-                        
-                        ${diplomesHTML}
-                        
-                        <p style="margin-top: 10px;"><strong>📝 Description :</strong></p>
-                        <p style="font-size: 13px; line-height: 1.4; color: #555;">${school.details}</p>
-                    </div>
-                </div>
-            </div>
-        `;
-        
-        marker.bindPopup(popupContent, {
-            maxWidth: school.diplomes.length > 1 ? 350 : 320,
-            minWidth: 280,
-            className: 'school-popup-wrapper',
-            closeButton: true,
-            autoClose: false,
-            closeOnEscapeKey: true
-        });
-        
-        // Effet au survol
-        marker.on('mouseover', function(e) {
-            this.openPopup();
-            const element = this.getElement();
-            if (element) {
-                element.style.transform = 'scale(1.15)';
-                element.style.transition = 'transform 0.3s ease';
-                element.style.zIndex = '1000';
-            }
-        });
-        
-        marker.on('mouseout', function(e) {
-            const element = this.getElement();
-            if (element) {
-                element.style.transform = 'scale(1)';
-                element.style.zIndex = 'auto';
-            }
-        });
-    });
-    
-    // Légende de la carte
-    const legend = L.control({ position: 'bottomright' });
-    
-    legend.onAdd = function(map) {
-        const div = L.DomUtil.create('div', 'map-legend');
-        div.innerHTML = `
-            <h4><i class="fas fa-key"></i> LÉGENDE</h4>
-            <div class="legend-item">
-                <div class="legend-color" style="background: ${schoolColors.universite};"></div>
-                <span>Universités</span>
-            </div>
-            <div class="legend-item">
-                <div class="legend-color" style="background: ${schoolColors.ecole};"></div>
-                <span>Écoles Supérieures</span>
-            </div>
-            <div class="legend-item">
-                <div class="legend-color" style="background: ${schoolColors.centre};"></div>
-                <span>Centres de Formation</span>
-            </div>
-        `;
-        
-        // Empêcher les clics sur la légende de se propager à la carte
-        L.DomEvent.disableClickPropagation(div);
-        return div;
+
+    // ---- Carte ----
+    var map = L.map(mapEl, {
+        scrollWheelZoom: false,
+        zoomControl: false,
+        minZoom: 2,
+        maxBounds: [[-70, -190], [85, 190]],
+        maxBoundsViscosity: 1,
+        zoomSnap: 0.5
+    }).setView([30, -5], 3);
+    L.control.zoom({ position: 'topright', zoomInTitle: 'Zoom avant', zoomOutTitle: 'Zoom arrière' }).addTo(map);
+
+    // Fonds de carte gratuits, sans clé API (Esri Gris clair / Gris foncé + étiquettes)
+    var ESRI = 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/';
+    var SOURCES = {
+        light: [ESRI + 'World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}', ESRI + 'World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}'],
+        dark:  [ESRI + 'World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}',  ESRI + 'World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}']
     };
-    
-    legend.addTo(map);
-    
-    // Ajuster la vue pour inclure tous les marqueurs
-    if (schools.length > 0) {
-        const bounds = L.latLngBounds(schools.map(s => s.location));
-        map.fitBounds(bounds, { 
-            padding: [50, 50],
-            maxZoom: 8
+    var ATTR_ESRI = 'Tiles &copy; Esri &mdash; Esri, DeLorme, NAVTEQ, OpenStreetMap contributors';
+    var OSM_FALLBACK = 'https://{s}.tile.openstreetmap.fr/osmfr/{z}/{x}/{y}.png';
+    var baseLayers = null, tileErrors = 0, useFallback = false;
+
+    function onTileError() {
+        // Si le fournisseur principal ne répond pas, on bascule automatiquement sur OpenStreetMap
+        tileErrors++;
+        if (tileErrors >= 4 && !useFallback) { useFallback = true; setTiles(); }
+    }
+
+    function setTiles() {
+        var mode = document.body.classList.contains('dark') ? 'dark' : 'light';
+        if (baseLayers && baseLayers._mode === mode && baseLayers._fb === useFallback) return;
+        if (baseLayers) map.removeLayer(baseLayers);
+        var layers;
+        if (useFallback) {
+            layers = [L.tileLayer(OSM_FALLBACK, { maxZoom: 18,
+                attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' })];
+        } else {
+            var base = L.tileLayer(SOURCES[mode][0], { maxNativeZoom: 16, maxZoom: 19, attribution: ATTR_ESRI });
+            base.on('tileerror', onTileError);
+            layers = [base, L.tileLayer(SOURCES[mode][1], { maxNativeZoom: 16, maxZoom: 19 })];
+        }
+        baseLayers = L.layerGroup(layers).addTo(map);
+        baseLayers._mode = mode;
+        baseLayers._fb = useFallback;
+    }
+    setTiles();
+    new MutationObserver(setTiles).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+
+    // Zoom molette : activé au clic, désactivé en quittant la carte (évite de bloquer le scroll de la page)
+    var wrap = document.getElementById('se-map-wrap');
+    map.on('click', function () { map.scrollWheelZoom.enable(); wrap.classList.add('wheel-on'); });
+    wrap.addEventListener('mouseleave', function () { map.scrollWheelZoom.disable(); wrap.classList.remove('wheel-on'); });
+
+    // ---- Marqueurs + cartes ----
+    var listEl = document.getElementById('se-list');
+    var filtersEl = document.getElementById('se-filters');
+    var state = { region: 'all', activeId: null };
+    var byId = {};
+
+    function pinIcon(color) {
+        return L.divIcon({
+            className: 'se-pin-wrap',
+            html: '<div class="se-pin" style="--c:' + color + '"><div class="se-pin-dot"><i class="fas fa-graduation-cap"></i></div></div>',
+            iconSize: [36, 36], iconAnchor: [18, 18]
         });
     }
-    
-    // Ajouter un contrôle de zoom personnalisé
-    L.control.zoom({
-        position: 'topright',
-        zoomInTitle: 'Zoom avant',
-        zoomOutTitle: 'Zoom arrière'
-    }).addTo(map);
+
+    function diplomesHTML(list) {
+        return list.map(function (d) {
+            return '<div class="se-dip"><div><b>' + d.nom + '</b><span><i class="fas fa-award"></i> ' + d.mention + '</span>' +
+                (d.details ? '<small>' + d.details + '</small>' : '') + '</div><em>' + d.annee + '</em></div>';
+        }).join('');
+    }
+
+    schools.forEach(function (s) {
+        var color = COLORS[s.type] || '#e63946';
+        var multi = s.diplomes.length > 1;
+
+        // Carte du panneau
+        var li = document.createElement('li');
+        li.className = 'se-item';
+        li.style.setProperty('--c', color);
+        li.innerHTML =
+            '<button type="button" class="se-card" aria-expanded="false">' +
+                '<span class="se-badge"><i class="fas fa-graduation-cap"></i></span>' +
+                '<span class="se-main">' +
+                    '<span class="se-name">' + s.name + ' ' + s.country + '</span>' +
+                    '<span class="se-meta"><i class="fas fa-map-marker-alt"></i>' + s.ville + ' · ' + s.period +
+                        (multi ? ' · ' + s.diplomes.length + ' diplômes' : '') + '</span>' +
+                '</span>' +
+                '<i class="fas fa-chevron-down se-chev"></i>' +
+            '</button>' +
+            '<div class="se-detail"><div class="se-detail-inner">' +
+                diplomesHTML(s.diplomes) +
+                '<p class="se-desc">' + s.details + '</p>' +
+            '</div></div>';
+        listEl.appendChild(li);
+
+        // Marqueur
+        var marker = L.marker(s.location, { icon: pinIcon(color), title: s.name, riseOnHover: true }).addTo(map);
+        marker.bindTooltip(s.name, { direction: 'top', offset: [0, -20], className: 'se-tip' });
+
+        byId[s.id] = { data: s, li: li, marker: marker };
+
+        function pin() { var e = marker.getElement(); return e && e.querySelector('.se-pin'); }
+        function hover(on) {
+            li.classList.toggle('is-hover', on);
+            var p = pin(); if (p) p.classList.toggle('is-hover', on);
+        }
+
+        marker.on('click', function () { select(s.id, true); });
+        marker.on('mouseover', function () { hover(true); });
+        marker.on('mouseout', function () { hover(false); });
+        li.addEventListener('mouseenter', function () { hover(true); });
+        li.addEventListener('mouseleave', function () { hover(false); });
+        li.querySelector('.se-card').addEventListener('click', function () { select(s.id, false); });
+    });
+
+    // ---- Logique ----
+    function visibleSchools() {
+        return schools.filter(function (s) { return state.region === 'all' || s.region === state.region; });
+    }
+
+    function fitView(animate) {
+        var vis = visibleSchools();
+        if (!vis.length || !mapEl.clientWidth) return;
+        var bounds = L.latLngBounds(vis.map(function (s) { return s.location; }));
+        var opts = { padding: [60, 60], maxZoom: state.region === 'all' ? 6 : 11, duration: 0.9 };
+        if (animate) map.flyToBounds(bounds, opts); else map.fitBounds(bounds, opts);
+    }
+
+    function setActive(id) {
+        Object.keys(byId).forEach(function (k) {
+            var o = byId[k], on = String(k) === String(id);
+            o.li.classList.toggle('is-active', on);
+            o.li.querySelector('.se-card').setAttribute('aria-expanded', on ? 'true' : 'false');
+            var e = o.marker.getElement(), p = e && e.querySelector('.se-pin');
+            if (p) p.classList.toggle('is-active', on);
+            o.marker.setZIndexOffset(on ? 1000 : 0);
+        });
+        state.activeId = id;
+    }
+
+    function select(id, fromMap) {
+        var o = byId[id];
+        if (!o) return;
+
+        // Re-clic sur la carte déjà ouverte : on referme et on revient à la vue d'ensemble
+        if (state.activeId === id && !fromMap) {
+            setActive(null);
+            fitView(true);
+            return;
+        }
+        if (o.li.hidden) setRegion('all', false);
+
+        setActive(id);
+        map.flyTo(o.data.location, 12, { duration: 0.9 });
+
+        // Fait défiler le panneau (pas la page) jusqu'à la carte sélectionnée
+        setTimeout(function () {
+            if (listEl.scrollHeight > listEl.clientHeight + 4) {
+                listEl.scrollTo({ top: Math.max(0, o.li.offsetTop - 12), behavior: 'smooth' });
+            } else if (window.matchMedia('(max-width: 820px)').matches) {
+                o.li.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+            }
+        }, 60);
+    }
+
+    function setRegion(region, doFit) {
+        state.region = region;
+        Array.prototype.forEach.call(filtersEl.querySelectorAll('.se-chip'), function (c) {
+            c.classList.toggle('active', c.getAttribute('data-region') === region);
+        });
+        schools.forEach(function (s) { byId[s.id].li.hidden = !(region === 'all' || s.region === region); });
+        if (state.activeId && byId[state.activeId].li.hidden) setActive(null);
+        if (doFit !== false) fitView(true);
+    }
+
+    filtersEl.addEventListener('click', function (e) {
+        var chip = e.target.closest('.se-chip');
+        if (!chip) return;
+        setActive(null);
+        setRegion(chip.getAttribute('data-region'), true);
+    });
+
+    // La carte peut être masquée au chargement (section repliée / onglet) : on cadre dès qu'elle a une taille
+    var fitted = false;
+    function onSize() {
+        map.invalidateSize();
+        if (!fitted && mapEl.clientWidth > 0) { fitted = true; fitView(false); }
+    }
+    if ('ResizeObserver' in window) new ResizeObserver(onSize).observe(mapEl);
+    window.addEventListener('resize', onSize);
+    window.addEventListener('load', onSize);
+    onSize();
+})();
 </script>
 
 <style>
