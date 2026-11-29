@@ -6520,110 +6520,64 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 </style>
 
-  <!-- POPUP -->
-<div id="portfolio-popup" class="popup-overlay">
-    <div class="popup-content">
-        <span class="close-btn" onclick="closePopup()">&times;</span>
-        <img id="popup-image" src="" alt="Aperçu du projet">
-        <h3 id="popup-title">Titre du projet</h3>
-        <p id="popup-description">Description détaillée du projet à venir ici.</p>
-    </div>
-</div>
+  <!-- ===== POPUP PROJET : zoom depuis la carte ===== -->
+<style>
+.pz-root { position:fixed; inset:0; z-index:99990; display:flex; align-items:center; justify-content:center; padding:20px; box-sizing:border-box; }
+.pz-backdrop { position:absolute; inset:0; background:rgba(8,8,14,.62); -webkit-backdrop-filter:blur(10px) saturate(120%); backdrop-filter:blur(10px) saturate(120%); opacity:0; }
+.pz-dialog { position:relative; width:min(660px, 100%); max-height:calc(100vh - 40px); max-height:calc(100dvh - 40px); overflow-y:auto; overflow-x:hidden;
+    border-radius:28px; background:var(--bg-black-100,#fff); color:var(--text-black-900,#302e4d); overscroll-behavior:contain; opacity:0;
+    box-shadow:0 40px 100px rgba(0,0,0,.5), 0 0 0 1px rgba(255,255,255,.07); }
+
+/* Zone image : le cadre prend le format de l'image, qui s'affiche en entier */
+.pz-media { position:relative; width:100%; aspect-ratio:var(--pz-ar, 1.7778); max-height:48vh; background:#0d0d12; overflow:hidden; visibility:hidden; }
+.pz-media img, .pz-media video { position:absolute; inset:0; width:100%; height:100%; display:block; }
+.pz-media .pz-bg { inset:-30px; width:calc(100% + 60px); height:calc(100% + 60px); object-fit:cover; filter:blur(26px) brightness(.65) saturate(1.25); }
+.pz-media .pz-ph { object-fit:cover; z-index:1; transition:opacity .5s ease; }
+.pz-media .pz-img { object-fit:contain; z-index:2; opacity:0; transition:opacity .5s ease; }
+.pz-media video { object-fit:contain; background:#000; z-index:3; }
+.pz-media.is-ready .pz-img { opacity:1; }
+.pz-media.is-ready:not(.is-video) .pz-ph { opacity:0; }
+.pz-close { position:absolute; top:12px; right:12px; z-index:5; width:34px; height:34px; border-radius:50%; border:0; cursor:pointer; padding:0;
+    color:#fff; font-size:20px; line-height:1; display:flex; align-items:center; justify-content:center;
+    background:rgba(15,15,22,.55); -webkit-backdrop-filter:blur(6px); backdrop-filter:blur(6px); transition:transform .35s ease, background .3s ease; }
+.pz-close:hover, .pz-close:focus-visible { background:#e63946; transform:rotate(90deg); outline:none; }
+.pz-body { padding:20px 26px 24px; }
+.pz-body > * { opacity:0; transform:translateY(14px); transition:opacity .45s ease, transform .6s cubic-bezier(.2,.9,.25,1); }
+.pz-root.is-open .pz-body > * { opacity:1; transform:none; transition-delay:calc(var(--i, 0) * 75ms + 280ms); }
+.pz-pill { display:inline-block; font-size:.7rem; font-weight:700; letter-spacing:.8px; text-transform:uppercase; padding:4px 13px; border-radius:20px; color:#e63946; background:rgba(230,57,70,.1); }
+.pz-title { margin:10px 0 0; font-size:1.25rem; line-height:1.3; color:var(--text-black-900,#302e4d); }
+.pz-bar { width:40px; height:3px; border-radius:3px; background:#e63946; margin:12px 0; }
+.pz-desc { margin:0; font-size:.9rem; line-height:1.65; color:var(--text-black-700,#504e70); }
+.pz-actions { display:flex; flex-wrap:wrap; gap:10px; margin-top:18px; }
+.pz-btn { display:inline-flex; align-items:center; gap:8px; padding:9px 22px; border-radius:30px; font-size:.84rem; font-weight:600; cursor:pointer; text-decoration:none;
+    transition:transform .3s ease, box-shadow .3s ease, background .3s ease, color .3s ease; }
+.pz-btn.primary { border:0; color:#fff; background:linear-gradient(135deg, #e63946, #ff6b6b); box-shadow:0 6px 18px rgba(230,57,70,.35); }
+.pz-btn.primary:hover { transform:translateY(-3px); box-shadow:0 12px 26px rgba(230,57,70,.5); }
+.pz-btn.ghost { color:var(--text-black-900,#302e4d); background:transparent; border:1.5px solid rgba(128,128,128,.4); }
+.pz-btn.ghost:hover { border-color:#e63946; color:#e63946; }
+
+.pz-ghost { position:fixed; z-index:99995; overflow:hidden; pointer-events:none; background:#0d0d12; box-shadow:0 24px 60px rgba(0,0,0,.45); will-change:left, top, width, height, transform; }
+.pz-ghost img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; display:block; }
+.pz-ghost img.b { object-fit:contain; }
+.pz-ghost img.bg { inset:-30px; width:calc(100% + 60px); height:calc(100% + 60px); filter:blur(26px) brightness(.65) saturate(1.25); }
+
+@media (max-width:640px) {
+    .pz-root { padding:10px; align-items:flex-end; }
+    .pz-dialog { border-radius:24px; }
+    .pz-media { max-height:36vh; }
+    .pz-body { padding:16px 18px 20px; }
+    .pz-title { font-size:1.1rem; }
+    .pz-btn { flex:1 1 100%; justify-content:center; }
+}
+@media (prefers-reduced-motion:reduce) { .pz-body > * { transition-duration:.01s !important; transition-delay:0s !important; } }
+</style>
 
 <script>
-    const popup = document.getElementById("portfolio-popup");
-    const popupImage = document.getElementById("popup-image");
-    const popupTitle = document.getElementById("popup-title");
-    const popupDescription = document.getElementById("popup-description");
+(function () {
+    var T = { close: 'Fermer', visit: 'Voir le site web', noDesc: 'Description à venir.' };
 
-  function openPopup(button) {
-    const imageSrc = button.getAttribute("data-image");
-    const title = button.getAttribute("data-title");
-    const type = button.getAttribute("data-type");
-    const videoSrc = button.getAttribute("data-video");
-    const websiteUrl = button.getAttribute("data-website"); // Récupère l'URL du site
-
-    // Vider le contenu précédent
-    popupImage.style.display = 'none';
-    
-    // Supprimer une vidéo existante
-    const existingVideo = document.getElementById('popup-video');
-    if (existingVideo) {
-        existingVideo.remove();
-    }
-    
-    // Supprimer un bouton existant
-    const existingWebsiteBtn = document.getElementById('popup-website-btn');
-    if (existingWebsiteBtn) {
-        existingWebsiteBtn.remove();
-    }
-
-    if (type === 'video' && videoSrc) {
-        // Créer et afficher une vidéo
-        const video = document.createElement('video');
-        video.id = 'popup-video';
-        video.controls = true;
-        video.autoplay = true;
-        video.style.width = '100%';
-        video.style.maxHeight = '400px';
-        video.style.borderRadius = '8px';
-        
-        const source = document.createElement('source');
-        source.src = videoSrc;
-        source.type = 'video/mp4';
-        
-        video.appendChild(source);
-        popupImage.parentNode.insertBefore(video, popupImage.nextSibling);
-    } else {
-        // Afficher une image
-        popupImage.src = imageSrc;
-        popupImage.style.display = 'block';
-    }
-
-    popupTitle.innerText = title;
-
-    // Ajouter le bouton "Voir le site web" si l'URL existe
-    if (websiteUrl) {
-        const websiteBtn = document.createElement('a');
-        websiteBtn.id = 'popup-website-btn';
-        websiteBtn.href = websiteUrl;
-        websiteBtn.target = '_blank';
-        websiteBtn.rel = 'noopener noreferrer';
-        websiteBtn.innerHTML = '🌐 Voir le site web';
-        websiteBtn.style.cssText = `
-            display: inline-block;
-            margin: 15px 0;
-            padding: 10px 25px;
-            background: linear-gradient(135deg, #e63946, #ff6b6b);
-            color: white;
-            text-decoration: none;
-            border-radius: 25px;
-            font-weight: 600;
-            font-size: 14px;
-            transition: all 0.3s ease;
-            box-shadow: 0 4px 15px rgba(230, 57, 70, 0.3);
-            border: 2px solid white;
-        `;
-        
-        // Ajouter l'effet hover
-        websiteBtn.addEventListener('mouseenter', function() {
-            this.style.transform = 'translateY(-2px)';
-            this.style.boxShadow = '0 6px 20px rgba(230, 57, 70, 0.5)';
-        });
-        
-        websiteBtn.addEventListener('mouseleave', function() {
-            this.style.transform = 'translateY(0)';
-            this.style.boxShadow = '0 4px 15px rgba(230, 57, 70, 0.3)';
-        });
-        
-        // Insérer le bouton après la vidéo ou l'image
-        const container = existingVideo || popupImage;
-        if (container && container.parentNode) {
-            container.parentNode.insertBefore(websiteBtn, container.nextSibling);
-        }
-    }
-
-    const descriptions = {
+    // Descriptions de tes projets (reprises telles quelles)
+    var descriptions = {
         "Mon projet BTS : Réalisation d'un site web e-commerce pour une entreprise":
             "Site complet de vente en ligne avec panier, compte client, espace admin et base de données MySQL.",
         "Mon projet Master: Application mobile de prise de rendez-vous en ligne":
@@ -6634,30 +6588,243 @@ document.addEventListener('DOMContentLoaded', function() {
             "Roomify est une application de décoration assistée par intelligence artificielle. L'utilisateur y téléverse une photo de son espace, et l'IA lui propose des suggestions de décoration personnalisées. L'intégration de la réalité augmentée offrira une expérience immersive en permettant de visualiser les aménagements directement dans l'environnement réel."
     };
 
-    popupDescription.innerText = descriptions[title] || "Description à venir.";
+    var EASE = 'cubic-bezier(.2, .9, .25, 1)', DUR = 640, CORNERS = '28px 28px 0px 0px';
+    var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var current = null;
 
-    popup.style.display = "flex";
-}
-
-
-   function closePopup() {
-    // Supprimer la vidéo si elle existe
-    const existingVideo = document.getElementById('popup-video');
-    if (existingVideo) {
-        existingVideo.remove();
+    // Position / taille / rotation réelles de la carte (hover compris) dans la fenêtre
+    function cardGeometry(card) {
+        var inner = card.querySelector('.portfolio-item-inner') || card;
+        var r = inner.getBoundingClientRect();
+        var m = new DOMMatrix(getComputedStyle(card).transform);
+        var scale = Math.hypot(m.a, m.b) || 1, rot = Math.atan2(m.b, m.a) * 180 / Math.PI;
+        var w = inner.offsetWidth * scale, h = inner.offsetHeight * scale;
+        var cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+        return { left: cx - w / 2, top: cy - h / 2, width: w, height: h, rot: rot, radius: (22 * scale) + 'px' };
     }
-    
-    // Réafficher l'image (pour les autres projets)
-    popupImage.style.display = 'block';
-    
-    popup.style.display = "none";
-}
-// Fermer le popup en cliquant à l'extérieur
-document.addEventListener('click', function(event) {
-    if (popup.style.display === "flex" && event.target === popup) {
-        closePopup();
+    function rectGeometry(r, radius) {
+        return { left: r.left, top: r.top, width: r.width, height: r.height, rot: 0, radius: radius };
     }
-});
+    function px(g) {
+        return { left: g.left + 'px', top: g.top + 'px', width: g.width + 'px', height: g.height + 'px',
+                 borderRadius: g.radius, transform: 'rotate(' + g.rot + 'deg)' };
+    }
+    function img(cls, src) { var i = new Image(); i.className = cls; i.alt = ''; i.src = src; return i; }
+    // opts : { bg, a, b } -> fond flouté, image de la carte (cover), image complète (contain)
+    function makeGhost(g, opts) {
+        var el = document.createElement('div');
+        el.className = 'pz-ghost';
+        if (opts.bg) el.appendChild(img('bg', opts.bg));
+        if (opts.a)  el.appendChild(img('a', opts.a));
+        if (opts.b)  el.appendChild(img('b', opts.b));
+        var s = px(g); for (var k in s) el.style[k] = s[k];
+        document.body.appendChild(el);
+        return el;
+    }
+    // Image affichée sur la carte (ou image de repli pour la carte vidéo)
+    function cardSource(card, fallback) {
+        var im = card && card.querySelector('.portfolio-img img');
+        if (im) return im.currentSrc || im.src;
+        var v = card && card.querySelector('video');
+        if (v && v.readyState >= 2 && v.videoWidth) {
+            try {
+                var c = document.createElement('canvas'); c.width = v.videoWidth; c.height = v.videoHeight;
+                c.getContext('2d').drawImage(v, 0, 0);
+                return c.toDataURL('image/jpeg', 0.85);
+            } catch (e) {}
+        }
+        return fallback;
+    }
+    // Charge l'image pour connaître son format avant d'ouvrir (max 900 ms)
+    function loadImage(src, timeout) {
+        return new Promise(function (resolve) {
+            if (!src) { resolve(null); return; }
+            var im = new Image(), done = false;
+            function fin() { if (done) return; done = true; resolve(im.naturalWidth ? { w: im.naturalWidth, h: im.naturalHeight } : null); }
+            im.onload = fin; im.onerror = fin; im.src = src;
+            setTimeout(fin, timeout);
+            if (im.complete) fin();
+        });
+    }
+    function el(tag, cls, text) {
+        var n = document.createElement(tag);
+        if (cls) n.className = cls;
+        if (text != null) n.textContent = text;
+        return n;
+    }
+
+    function open(button) {
+        if (current) return;
+        current = { pending: true };
+        var card = button.closest ? button.closest('.portfolio-item') : null;
+        var title = button.getAttribute('data-title') || '';
+        var imageSrc = button.getAttribute('data-image') || '';
+        var isVideo = button.getAttribute('data-type') === 'video' && button.getAttribute('data-video');
+        var videoSrc = button.getAttribute('data-video');
+        var site = button.getAttribute('data-website');
+        var trigger = document.activeElement;
+        loadImage(isVideo ? '' : imageSrc, 900).then(function (dim) {
+            build(button, card, title, imageSrc, isVideo, videoSrc, site, trigger, dim);
+        });
+    }
+
+    function build(button, card, title, imageSrc, isVideo, videoSrc, site, trigger, dim) {
+        var h3 = card && card.querySelector('.portfolio-info h3');
+        var shownTitle = (h3 && h3.textContent.trim()) || title;
+        var desc = descriptions[title] || T.noDesc;
+
+        // Catégorie (même libellé que ton filtre)
+        var pillText = '';
+        if (card) {
+            Array.prototype.some.call(card.classList, function (c) {
+                var f = document.querySelector('.filter-btn[data-filter="' + c + '"]');
+                if (f) { pillText = f.textContent.trim(); return true; }
+                return false;
+            });
+        }
+
+        // Format du cadre : celui de l'image (entre portrait léger et très large)
+        var ratio = dim ? Math.max(0.8, Math.min(2.4, dim.w / dim.h)) : 16 / 9;
+
+        // ----- DOM -----
+        var root = el('div', 'pz-root');
+        root.setAttribute('role', 'dialog'); root.setAttribute('aria-modal', 'true'); root.setAttribute('aria-labelledby', 'pz-title');
+        var backdrop = el('div', 'pz-backdrop');
+        var dialog = el('div', 'pz-dialog');
+        var closeBtn = el('button', 'pz-close', '\u00d7'); closeBtn.type = 'button'; closeBtn.setAttribute('aria-label', T.close);
+        var media = el('div', 'pz-media' + (isVideo ? ' is-video' : ''));
+        media.style.setProperty('--pz-ar', ratio);
+        var phSrc = cardSource(card, imageSrc);
+        var bgSrc = imageSrc || phSrc;
+        if (bgSrc) media.appendChild(img('pz-bg', bgSrc));
+        if (phSrc) media.appendChild(img('pz-ph', phSrc));
+        if (!isVideo && imageSrc) { var big = img('pz-img', imageSrc); big.alt = shownTitle; media.appendChild(big); }
+        var body = el('div', 'pz-body');
+        var kids = [];
+        if (pillText) kids.push(el('span', 'pz-pill', pillText));
+        var h = el('h3', 'pz-title', shownTitle); h.id = 'pz-title'; kids.push(h);
+        kids.push(el('div', 'pz-bar'));
+        kids.push(el('p', 'pz-desc', desc));
+        var actions = el('div', 'pz-actions');
+        if (site) {
+            var a = el('a', 'pz-btn primary', '\uD83C\uDF10 ' + T.visit);
+            a.href = site; a.target = '_blank'; a.rel = 'noopener noreferrer'; actions.appendChild(a);
+        }
+        var closeTxt = el('button', 'pz-btn ghost', T.close); closeTxt.type = 'button'; actions.appendChild(closeTxt);
+        kids.push(actions);
+        kids.forEach(function (k, i) { k.style.setProperty('--i', i); body.appendChild(k); });
+        dialog.appendChild(closeBtn); dialog.appendChild(media); dialog.appendChild(body);
+        root.appendChild(backdrop); root.appendChild(dialog);
+
+        // Verrouille le scroll de la page sans décaler la mise en page
+        var sbw = window.innerWidth - document.documentElement.clientWidth;
+        var prev = { o: document.body.style.overflow, p: document.body.style.paddingRight };
+        document.body.style.overflow = 'hidden';
+        if (sbw > 0) document.body.style.paddingRight = sbw + 'px';
+        document.body.appendChild(root);
+
+        current = { root: root, backdrop: backdrop, dialog: dialog, media: media, card: card, prev: prev, trigger: trigger,
+                    phSrc: phSrc, bgSrc: bgSrc, bigSrc: (!isVideo && imageSrc) ? imageSrc : null, isVideo: !!isVideo, video: null, closing: false };
+
+        var onKey = function (e) {
+            if (e.key === 'Escape') { e.preventDefault(); close(); }
+            else if (e.key === 'Tab') {
+                var f = dialog.querySelectorAll('a[href], button');
+                if (!f.length) return;
+                var first = f[0], last = f[f.length - 1];
+                if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+                else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+            }
+        };
+        document.addEventListener('keydown', onKey);
+        current.onKey = onKey;
+        closeBtn.addEventListener('click', close); closeTxt.addEventListener('click', close);
+        root.addEventListener('click', function (e) { if (e.target === root || e.target === backdrop) close(); });
+
+        // ----- Animation d'ouverture -----
+        var mr = media.getBoundingClientRect();   // emplacement final de l'image
+        backdrop.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 450, fill: 'both', easing: 'ease' });
+        dialog.animate([{ opacity: 0, transform: 'translateY(30px) scale(.94)' }, { opacity: 1, transform: 'none' }],
+                       { duration: reduce ? 1 : DUR, fill: 'both', easing: EASE });
+        requestAnimationFrame(function () { root.classList.add('is-open'); });
+
+        function land() {
+            media.style.visibility = 'visible';
+            media.classList.add('is-ready');
+            if (isVideo) {
+                var v = document.createElement('video');
+                v.controls = true; v.autoplay = true; v.playsInline = true; if (phSrc) v.poster = phSrc;
+                var s = document.createElement('source'); s.src = videoSrc; s.type = 'video/mp4'; v.appendChild(s);
+                media.appendChild(v); current.video = v;
+            }
+            closeBtn.focus({ preventScroll: true });
+        }
+
+        if (card && !reduce && phSrc) {
+            var g0 = cardGeometry(card);
+            var ghost = makeGhost(g0, { a: phSrc });
+            card.style.transition = 'none'; card.style.opacity = '0';   // la carte « devient » le popup
+            var g1 = rectGeometry(mr, CORNERS);
+            ghost.animate([px(g0), px(g1)], { duration: DUR, easing: EASE, fill: 'forwards' }).finished.then(function () {
+                land();
+                ghost.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 380, fill: 'forwards' }).finished.then(function () { ghost.remove(); });
+            }).catch(function () { land(); ghost.remove(); });
+        } else {
+            setTimeout(land, reduce ? 1 : 250);
+        }
+    }
+
+    function close() {
+        var c = current;
+        if (!c || c.pending || c.closing) return;
+        c.closing = true;
+        document.removeEventListener('keydown', c.onKey);
+        if (c.video) { try { c.video.pause(); } catch (e) {} c.video.remove(); }
+
+        var card = c.card, g1 = null;
+        if (card && !reduce && card.offsetParent !== null) {
+            g1 = cardGeometry(card);
+            var off = g1.top > window.innerHeight || g1.top + g1.height < 0 || g1.left > window.innerWidth || g1.left + g1.width < 0;
+            if (off) g1 = null;
+        }
+        var dur = 560;
+        c.backdrop.animate([{ opacity: 1 }, { opacity: 0 }], { duration: dur, fill: 'both', easing: 'ease' });
+        var da = c.dialog.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(22px) scale(.96)' }],
+                                  { duration: g1 ? dur * 0.75 : (reduce ? 1 : 320), fill: 'both', easing: 'ease-in' });
+
+        function finish() {
+            if (c.root.parentNode) c.root.remove();
+            document.body.style.overflow = c.prev.o; document.body.style.paddingRight = c.prev.p;
+            if (card) { card.style.opacity = ''; requestAnimationFrame(function () { card.style.transition = ''; }); }
+            if (c.trigger && c.trigger.focus) { try { c.trigger.focus({ preventScroll: true }); } catch (e) {} }
+            current = null;
+        }
+
+        if (g1) {
+            var mr = c.media.getBoundingClientRect();
+            c.media.style.visibility = 'hidden';
+            var start = rectGeometry(mr, CORNERS);
+            // Image complète (contain) sur fond flouté -> redevient l'image de la carte (cover)
+            var ghost = makeGhost(start, c.bigSrc ? { bg: c.bgSrc, a: c.phSrc, b: c.bigSrc } : { a: c.phSrc });
+            if (c.bigSrc) {
+                var ga = ghost.querySelector('.a'), gb = ghost.querySelector('.b');
+                ga.style.opacity = 0;
+                ga.animate([{ opacity: 0 }, { opacity: 1 }], { duration: dur * 0.8, fill: 'forwards', easing: 'ease' });
+                gb.animate([{ opacity: 1 }, { opacity: 0 }], { duration: dur * 0.8, fill: 'forwards', easing: 'ease' });
+            }
+            ghost.animate([px(start), px(g1)], { duration: dur, easing: EASE, fill: 'forwards' }).finished
+                .then(function () {
+                    if (card) { card.style.opacity = ''; }
+                    requestAnimationFrame(function () { ghost.remove(); finish(); });
+                }).catch(function () { ghost.remove(); finish(); });
+        } else {
+            da.finished.then(finish).catch(finish);
+        }
+    }
+
+    window.openPopup = open;
+    window.closePopup = close;
+})();
 </script>
 <script>
     // Pour la section Diplôme
